@@ -9,7 +9,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import precision_score, recall_score, f1_score
+from sklearn.metrics import precision_score, recall_score, f1_score, classification_report
 
 
 def train_decision_tree(X_train, y_train, max_depth=5, random_state=42):
@@ -25,7 +25,9 @@ def train_decision_tree(X_train, y_train, max_depth=5, random_state=42):
         Fitted DecisionTreeClassifier.
     """
     # TODO: Create and fit a DecisionTreeClassifier
-    pass
+    # Assume X_train, X_test, y_train, y_test from a prior split
+    dt = DecisionTreeClassifier(max_depth=max_depth, random_state=random_state)
+    return dt.fit(X_train, y_train)
 
 
 def get_feature_importances(model, feature_names):
@@ -39,11 +41,14 @@ def get_feature_importances(model, feature_names):
         Dictionary mapping feature name to importance value, sorted descending.
     """
     # TODO: Extract importances and return as a sorted dictionary
-    pass
+    importances = pd.Series(
+        model.feature_importances_, index=feature_names
+    ).sort_values(ascending=False)
+    return importances.to_dict()
 
 
 def train_balanced_forest(X_train, y_train, X_test, y_test,
-                          n_estimators=100, random_state=42):
+                            n_estimators=100, threshold=0.3,random_state=42):
     """Train a RandomForest with balanced class weights and return metrics.
 
     Args:
@@ -57,8 +62,28 @@ def train_balanced_forest(X_train, y_train, X_test, y_test,
     """
     # TODO: Train RandomForestClassifier with class_weight='balanced',
     #       predict on test set, compute and return metrics
-    pass
+    rf_balanced = RandomForestClassifier(
+        n_estimators=n_estimators,
+        class_weight='balanced',
+        random_state=random_state
+    )
+    rf_balanced.fit(X_train, y_train)
+    
+    # Get predicted probabilities for the positive class
+    y_proba = rf_balanced.predict_proba(X_test)[:, 1]
 
+    # Apply a custom threshold
+    threshold = 0.3
+    y_pred_custom = (y_proba >= threshold).astype(int)
+
+    print(f"Threshold: {threshold}")
+    print(classification_report(y_test, y_pred_custom))
+    
+    return {
+        'precision': precision_score(y_test, y_pred_custom),
+        'recall': recall_score(y_test, y_pred_custom),
+        'f1': f1_score(y_test, y_pred_custom)
+    }
 
 if __name__ == "__main__":
     df = pd.read_csv("data/telecom_churn.csv")
@@ -83,6 +108,6 @@ if __name__ == "__main__":
             print(f"Top features: {list(importances.items())[:3]}")
 
     # Task 3
-    metrics = train_balanced_forest(X_train, y_train, X_test, y_test)
+    metrics = train_balanced_forest(X_train, y_train, X_test, y_test, threshold=0.3)
     if metrics:
         print(f"Balanced RF: {metrics}")
